@@ -1,0 +1,35 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descompactar projeto
+        run: unzip -o projeto-1.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Baixar o core Genesis Plus GX
+        run: |
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          curl -fL -o core.zip https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/genesis_plus_gx_libretro_android.so.zip
+          unzip -o core.zip -d core_tmp
+          cp core_tmp/genesis_plus_gx_libretro_android.so app/src/main/jniLibs/arm64-v8a/libgenesis_plus_gx_libretro_android.so
+      - name: Compilar
+        run: gradle assembleDebug --no-daemon
+      - name: Publicar APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ZAMN.apk
+          gh release create "build-${{ github.run_number }}" ZAMN.apk --title "ZAMN build ${{ github.run_number }}" --notes "APK de teste"
